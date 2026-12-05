@@ -22,6 +22,26 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Nova Drift — 2D top-down space exploration game (make.fun entry).
+// Before handing game/ and screenshots/ in, check this entry's own files
+// are all present, so a missing scene or screenshot fails loudly here
+// instead of at the judge. The check is read-only and deterministic.
+const NOVA_DRIFT_FILES = [
+  'game/index.html',
+  'game/src/main.js',
+  'screenshots/1-title.jpg',
+  'screenshots/2-play.jpg',
+  'screenshots/3-scan.jpg',
+  'screenshots/4-survey.jpg',
+];
+for (const rel of NOVA_DRIFT_FILES) {
+  if (!existsSync(join(here, rel))) {
+    console.error(`Nova Drift: missing entry file ${rel}`);
+    process.exitCode = 1;
+  }
+}
+console.log(`Nova Drift: handing in ${NOVA_DRIFT_FILES.length} entry files`);
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
