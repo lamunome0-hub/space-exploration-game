@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Nova Drift — Survey the Kepler Verge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #02040a; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #eaf2ff; }
+  #wrap { position: relative; width: 1280px; height: 720px; margin: 0 auto; }
+  canvas { display: block; width: 1280px; height: 720px; background: #050914; }
+  .panel { background: rgba(4, 10, 24, 0.72); border: 1px solid rgba(140, 170, 255, 0.35); border-radius: 8px; }
+  /* Top HUD bar */
+  #hud { position: absolute; top: 0; left: 0; right: 0; height: 52px; display: flex; align-items: center; gap: 18px; padding: 0 14px; background: linear-gradient(rgba(3, 7, 18, 0.88), rgba(3, 7, 18, 0.55)); border-bottom: 1px solid rgba(140, 170, 255, 0.25); }
+  .meter { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }
+  .meter .bar { width: 110px; height: 10px; background: rgba(255,255,255,0.14); border-radius: 5px; overflow: hidden; }
+  .meter .fill { height: 100%; border-radius: 5px; }
+  #fuel-fill { background: linear-gradient(90deg, #37c8ff, #7df0d4); width: 100%; }
+  #hull-fill { background: linear-gradient(90deg, #ff8c42, #ffd76a); width: 100%; }
+  .meter .num { min-width: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+  #clock { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+  #clock.danger { color: #ff6b6b; }
+  .hud-stat { font-size: 12px; line-height: 1.35; }
+  .hud-stat b { color: #8dff9e; }
+  #hud .spacer { flex: 1; }
+  #credits { font-size: 15px; font-weight: 800; color: #ffd76a; font-variant-numeric: tabular-nums; }
+  #cargo { font-size: 11px; color: #b9c8e8; }
+  /* Discovery log */
+  #log-panel { position: absolute; left: 14px; top: 62px; width: 300px; padding: 10px 12px; font-size: 12px; }
+  #log-panel h3 { font-size: 11px; letter-spacing: 0.14em; color: #7fd4ff; margin-bottom: 6px; }
+  #log-list { list-style: none; }
+  #log-list li { padding: 3px 0; border-top: 1px solid rgba(140,170,255,0.12); line-height: 1.35; }
+  #log-list li:first-child { border-top: none; }
+  .log-good { color: #8dff9e; }
+  .log-bad { color: #ff9a8a; }
+  .log-info { color: #d7e3ff; }
+  /* Bottom hint + scan state */
+  #hint { position: absolute; left: 14px; bottom: 12px; font-size: 12px; color: #b9c8e8; background: rgba(4,10,24,0.66); padding: 7px 10px; border-radius: 6px; border: 1px solid rgba(140,170,255,0.22); }
+  #hint b { color: #eaf2ff; }
+  #scan-state { position: absolute; right: 14px; bottom: 12px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; padding: 7px 12px; border-radius: 6px; background: rgba(4,10,24,0.66); border: 1px solid rgba(140,170,255,0.22); color: #8a97b5; }
+  #scan-state.ready { color: #7df0d4; border-color: rgba(125,240,212,0.55); }
+  #dock-prompt { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); display: none; font-size: 15px; font-weight: 700; padding: 9px 16px; border-radius: 8px; background: rgba(4,10,24,0.85); border: 1px solid #7fd4ff; color: #cfeeff; }
+  /* Station panel */
+  #station-panel { position: absolute; right: 14px; top: 62px; width: 250px; padding: 12px 14px; display: none; }
+  #station-panel h3 { font-size: 13px; letter-spacing: 0.1em; color: #7fd4ff; margin-bottom: 8px; }
+  #station-panel p { font-size: 12px; color: #d7e3ff; margin: 4px 0; }
+  #station-panel button { display: block; width: 100%; margin-top: 8px; padding: 8px; font-size: 13px; font-weight: 700; color: #04101f; background: #7df0d4; border: none; border-radius: 6px; cursor: pointer; }
+  #station-panel button:hover { background: #a5f5e3; }
+  #btn-undock { background: #2a3a5f !important; color: #d7e3ff !important; }
+  /* Full-screen overlay: title / complete / game over / paused */
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: radial-gradient(ellipse at center, rgba(4,10,26,0.55) 0%, rgba(2,4,10,0.88) 100%); z-index: 5; cursor: pointer; }
+  #overlay-title { font-size: 64px; font-weight: 900; letter-spacing: 0.12em; color: #fff; text-shadow: 0 0 32px rgba(80,180,255,0.8), 0 2px 0 rgba(0,0,0,0.6); }
+  #overlay-sub { font-size: 20px; font-weight: 600; color: #7fd4ff; margin-top: 6px; letter-spacing: 0.06em; }
+  #overlay-body { font-size: 15px; line-height: 1.7; color: #d7e3ff; margin-top: 18px; max-width: 620px; }
+  #overlay-body b { color: #ffd76a; }
+  #overlay-action { margin-top: 26px; font-size: 16px; font-weight: 700; color: #04101f; background: #7df0d4; padding: 12px 26px; border-radius: 8px; animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.65; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+
+  <div id="hud">
+    <div class="meter">FUEL <div class="bar"><div id="fuel-fill" class="fill"></div></div><span id="fuel-text" class="num">100</span></div>
+    <div class="meter">HULL <div class="bar"><div id="hull-fill" class="fill"></div></div><span id="hull-text" class="num">100</span></div>
+    <div class="hud-stat"><span id="clock">T-06:00</span><br><span id="discoveries">0/9 surveyed</span></div>
+    <div class="hud-stat"><span id="score">Score 0</span><br><span id="cargo">He-3 0 · Ti 0 · Xc 0 · value 0 cr</span></div>
+    <div class="spacer"></div>
+    <div><div id="credits">150 cr</div><div style="font-size:11px;color:#b9c8e8">SS LUMEN · KEPLER VERGE</div></div>
+  </div>
+
+  <div id="log-panel" class="panel">
+    <h3>▸ DISCOVERY LOG</h3>
+    <ul id="log-list"></ul>
+  </div>
+
+  <div id="dock-prompt"></div>
+
+  <div id="station-panel" class="panel">
+    <h3 id="station-name">STATION</h3>
+    <p id="station-fuel"></p>
+    <p id="station-hull"></p>
+    <p id="station-credits"></p>
+    <button id="btn-fuel">Refuel +25 (100 cr)</button>
+    <button id="btn-repair">Repair +25 (50 cr)</button>
+    <button id="btn-undock">Undock</button>
+  </div>
+
+  <div id="hint"><b>WASD / ←↑→↓</b> thrust &nbsp;·&nbsp; <b>E</b> scan &nbsp;·&nbsp; <b>F</b> dock / survey &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> mute</div>
+  <div id="scan-state">SCAN ready [E]</div>
+
+  <div id="overlay">
+    <div id="overlay-title">NOVA DRIFT</div>
+    <div id="overlay-sub"></div>
+    <div id="overlay-body"></div>
+    <div id="overlay-action"></div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
